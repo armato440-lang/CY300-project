@@ -9,7 +9,7 @@ Date: December 6, 2026
 1. Overview
 -----------
 Zombie Apocalypse is a third person game in which the user survives the zombies incoming attacks
-by maneuvering across the screen and shooting them.This zombie shooter game gives players the ability to choose their character, environment, and difficulty level.
+by maneuvering across the screen and shooting them. This zombie shooter game gives players the ability to choose their character, environment, and difficulty level. The zombies attack the player at varying speeds and quantities, making the game dependent on a player's quick reaction time and ability to obtain health packets to survive. 
 
 2. Files
 --------
