@@ -12,6 +12,14 @@ Keep the assets folder beside this file:
     assets/images
     assets/sounds
     assets/music
+
+Classes:
+Asset Manager - Loads and stores all images and sounds used by the game.
+Player - Stores the player's position, health, movement, and animation.
+Bullet - A projectile that travels in a fixed direction.
+Zombie - A zombie that spawns at a screen edge and follows the player
+Health Power Up - A health package that restores one health point when collected.
+Game - Controls the game loop, events, game rules, and drawing.
 """
 
 import os
