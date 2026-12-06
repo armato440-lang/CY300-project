@@ -13,8 +13,8 @@ by maneuvering across the screen and shooting them. This zombie shooter game giv
 
 2. Files
 --------
-- `Main.py`: The main script to run the program, containing the menu and game features
-- `test_cases.py`: a code with two automated unit tests
+- `Main.py`: The main script to run the program, containing the menu and game features.
+- `test_cases.py`: a code with two automated unit tests, targeting audio and visual functions.
 - `assets`: main folder containing the imagies, sounds, and song used in the game.
 - `README.txt`: Instructions for running and using the program (this file).
 
