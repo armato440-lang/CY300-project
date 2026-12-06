@@ -1,5 +1,5 @@
 """
-ZOMBIE APOCALYPSE - CHECKPOINT 2 (CLASS-BASED VERSION)
+ZOMBIE APOCALYPSE - Main
 
 Controls:
     W / A / S / D : Move
