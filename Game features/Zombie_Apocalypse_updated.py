@@ -346,7 +346,10 @@ class Player:
                 (int(self.x), int(self.y)), PLAYER_SIZE
             )
 
-
+    def set_character(self, character):
+        """Swap the sprite set without touching position or health."""
+        self.character = character
+        
 class Bullet:
     """A projectile that travels in a fixed direction."""
 
@@ -466,7 +469,7 @@ class HealthPowerUp:
 
 class Game:
     """Controls the game loop, events, game rules, and drawing."""
-
+    PAUSE_ITEMS = ["Resume", "Character", "Restart", "Main Menu", "Quit"]
     def __init__(self):
         pygame.init()
 
@@ -492,7 +495,12 @@ class Game:
         self.selected_character = 0
         self.selected_environment = 0
         self.selected_difficulty = 0
+        self.paused = False
+        self.pause_index = 0
 
+        # Clickable rectangles, rebuilt every time a menu is drawn.
+        self.menu_rects = []
+        self.pause_rects = []
         self.reset_game()
 
     def reset_game(self):
@@ -511,22 +519,47 @@ class Game:
     def random_spawn_delay(self):
         difficulty = list(DIFFICULTIES.values())[self.selected_difficulty]
         return random.randint(difficulty["spawn_min"], difficulty["spawn_max"])
-
-    def start_game(self):
+        def start_game(self):
         self.reset_game()
         self.in_menu = False
         self.game_active = True
+        self.paused = False
         self.game_over_sound_played = False
+        self.assets.stop_all()
         self.assets.stop_music()
-        if not self.muted:
-            self.assets.start_music()
+        self.assets.play_music(self.muted)
         self.assets.play_sound("ready", self.muted)
         self.assets.play_sound("fight", self.muted)
 
     def return_to_menu(self):
         self.game_active = False
+        self.paused = False
         self.in_menu = True
+        self.assets.stop_all()
         self.assets.stop_music()
+
+    def pause_game(self):
+        self.paused = True
+        self.pause_index = 0
+        self.assets.pause_audio()
+
+    def resume_game(self):
+        self.paused = False
+        self.assets.resume_audio()
+
+    def toggle_mute(self):
+        self.muted = not self.muted
+        self.assets.set_music_muted(self.muted)
+        if self.muted:
+            self.assets.stop_all()
+
+    def change_character(self, direction):
+        """Cycle the character. In a running game the player keeps its
+        position and health; only the sprites change."""
+        self.selected_character = (
+            self.selected_character + direction
+        ) % len(CHARACTERS)
+        self.player.set_character(CHARACTERS[self.selected_character].lower())
 
     def handle_menu_events(self, event):
         if event.type == pygame.KEYDOWN:
@@ -543,10 +576,60 @@ class Game:
                     self.start_game()
             elif event.key == pygame.K_ESCAPE:
                 self.running = False
+                    elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for index, rect in enumerate(self.menu_rects):
+                if rect.collidepoint(event.pos):
+                    self.menu_index = index
+                    if index == 3:
+                        self.start_game()
+                    else:
+                        self.change_menu_selection(
+                            -1 if event.pos[0] < rect.centerx else 1
+                        )
+                    break
+        def activate_pause_item(self):
+        item = self.PAUSE_ITEMS[self.pause_index]
+        if item == "Resume":
+            self.resume_game()
+        elif item == "Restart":
+            self.start_game()
+        elif item == "Main Menu":
+            self.return_to_menu()
+        elif item == "Quit":
+            self.running = False
+
+    def handle_pause_events(self, event):
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_ESCAPE, pygame.K_p):
+                self.resume_game()
+            elif event.key in (pygame.K_UP, pygame.K_w):
+                self.pause_index = (self.pause_index - 1) % len(self.PAUSE_ITEMS)
+            elif event.key in (pygame.K_DOWN, pygame.K_s):
+                self.pause_index = (self.pause_index + 1) % len(self.PAUSE_ITEMS)
+            elif event.key in (pygame.K_LEFT, pygame.K_a):
+                if self.PAUSE_ITEMS[self.pause_index] == "Character":
+                    self.change_character(-1)
+            elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                if self.PAUSE_ITEMS[self.pause_index] == "Character":
+                    self.change_character(1)
+            elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                if self.PAUSE_ITEMS[self.pause_index] == "Character":
+                    self.change_character(1)
+                else:
+                    self.activate_pause_item()
+            elif event.key == pygame.K_m:
+                self.toggle_mute()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            mx, my = event.pos
-            if 440 <= mx <= 650 and 475 <= my <= 535:
-                self.start_game()
+            for index, rect in enumerate(self.pause_rects):
+                if rect.collidepoint(event.pos):
+                    self.pause_index = index
+                    if self.PAUSE_ITEMS[index] == "Character":
+                        self.change_character(
+                            -1 if event.pos[0] < rect.centerx else 1
+                        )
+                    else:
+                        self.activate_pause_item()
+                    break
 
     def change_menu_selection(self, direction):
         if self.menu_index == 0:
@@ -562,7 +645,7 @@ class Game:
                 self.selected_difficulty + direction
             ) % len(DIFFICULTIES)
 
-    def handle_events(self):
+        def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -572,15 +655,18 @@ class Game:
                 self.handle_menu_events(event)
                 continue
 
+            if self.paused:
+                self.handle_pause_events(event)
+                continue
+
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    self.return_to_menu()
+                if event.key in (pygame.K_ESCAPE, pygame.K_p):
+                    if self.game_active:
+                        self.pause_game()
+                    elif event.key == pygame.K_ESCAPE:
+                        self.return_to_menu()
                 elif event.key == pygame.K_m:
-                    self.muted = not self.muted
-                    if self.muted:
-                        self.assets.stop_all()
-                    else:
-                        self.assets.start_music()
+                    self.toggle_mute()
                 elif not self.game_active and event.key == pygame.K_r:
                     self.start_game()
                 elif not self.game_active and event.key == pygame.K_q:
@@ -594,6 +680,10 @@ class Game:
                         self.bullets.append(bullet)
                         self.assets.play_sound("shoot", self.muted)
 
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                # Auto-pause if the player clicks away from the window.
+                if self.game_active:
+                    self.pause_game()
     def update(self, dt):
         self.player.move(dt)
 
@@ -685,9 +775,9 @@ class Game:
             self.screen.blit(font.render(message, True, (255, 255, 255)), position)
 
         small_font = pygame.font.Font(None, 24)
-        controls = small_font.render(
-            "WASD: Move | Mouse: Shoot | M: Mute",
-            True, (220, 220, 220)
+            controls = small_font.render(
+            "WASD: Move | Mouse: Shoot | ESC/P: Pause | M: Mute",
+            True, (230, 230, 230)
         )
         self.screen.blit(controls, (20, SCREEN_HEIGHT - 30))
 
@@ -745,6 +835,7 @@ class Game:
             ("START GAME", ""),
         ]
 
+        self.menu_rects = []
         for index, (label, value) in enumerate(options):
             y = 205 + index * 72
             selected = index == self.menu_index
@@ -752,7 +843,13 @@ class Game:
             prefix = "> " if selected else "  "
             text = f"{prefix}{label}:  {value}" if value else f"{prefix}{label}"
             surface = option_font.render(text, True, color)
-            self.screen.blit(surface, surface.get_rect(center=(SCREEN_WIDTH // 2, y)))
+            rect = surface.get_rect(center=(SCREEN_WIDTH // 2, y))
+            self.screen.blit(surface, rect)
+
+            # A wider click area than the text itself.
+            self.menu_rects.append(
+                pygame.Rect(SCREEN_WIDTH // 2 - 260, y - 25, 520, 50)
+            )
 
         character_key = CHARACTERS[self.selected_character].lower()
         preview = self.assets.character_images.get(character_key, {}).get("idle")
@@ -766,12 +863,12 @@ class Game:
                 zombie_preview.get_rect(center=(SCREEN_WIDTH // 2 + 115, 500))
             )
 
-        instructions = hint_font.render(
-            "UP/DOWN: Choose option    LEFT/RIGHT: Change    ENTER: Start",
+            instructions = hint_font.render(
+            "UP/DOWN: Choose    LEFT/RIGHT: Change    ENTER: Start    ESC: Quit",
             True, (230, 230, 230)
         )
         self.screen.blit(
-            instructions, instructions.get_rect(center=(SCREEN_WIDTH // 2, 565))
+            instructions, instructions.get_rect(center=(SCREEN_WIDTH // 2, 575))
         )
 
     def draw_game_over(self):
@@ -815,7 +912,56 @@ class Game:
 
         self.assets.stop_music()
         pygame.quit()
+        
+    def draw_pause_menu(self):
+        # Dim the frozen game underneath.
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 170))
+        self.screen.blit(overlay, (0, 0))
 
+        title_font = pygame.font.Font(None, 80)
+        option_font = pygame.font.Font(None, 38)
+        hint_font = pygame.font.Font(None, 24)
+
+        title = title_font.render("PAUSED", True, (255, 220, 100))
+        self.screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 120)))
+
+        self.pause_rects = []
+        for index, item in enumerate(self.PAUSE_ITEMS):
+            y = 215 + index * 58
+            selected = index == self.pause_index
+            color = (255, 220, 100) if selected else (235, 235, 235)
+            prefix = "> " if selected else "  "
+
+            if item == "Character":
+                name = CHARACTERS[self.selected_character]
+                text = f"{prefix}< {name} >"
+            else:
+                text = f"{prefix}{item}"
+
+            surface = option_font.render(text, True, color)
+            self.screen.blit(
+                surface, surface.get_rect(center=(SCREEN_WIDTH // 2, y))
+            )
+            self.pause_rects.append(
+                pygame.Rect(SCREEN_WIDTH // 2 - 200, y - 25, 400, 50)
+            )
+
+        # Live preview of the chosen character.
+        key = CHARACTERS[self.selected_character].lower()
+        preview = self.assets.character_images.get(key, {}).get("idle")
+        if preview is not None:
+            self.screen.blit(
+                preview, preview.get_rect(center=(SCREEN_WIDTH // 2 + 230, 270))
+            )
+
+        hint = hint_font.render(
+            "UP/DOWN: Choose    LEFT/RIGHT: Change character    ENTER: Select    ESC/P: Resume",
+            True, (230, 230, 230)
+        )
+        self.screen.blit(
+            hint, hint.get_rect(center=(SCREEN_WIDTH // 2, 565))
+        )
 
 # ---------------------------------------------------------
 # START THE GAME
