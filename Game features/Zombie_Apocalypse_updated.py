@@ -38,6 +38,7 @@ STARTING_HEALTH = 3
 MAX_HEALTH = 3
 
 SOUND_VOLUME = 0.55
+MUSIC_VOLUME = 0.25
 ANIMATION_DELAY = 130
 
 CHARACTERS = ["Adventurer", "Female", "Player", "Soldier"]
@@ -237,31 +238,28 @@ class AssetManager:
             # matching environment-specific zombie art is added later.
             self.zombie_images[key] = {}
 
-    def play_music(self):
-        if not self.audio_available:
-            return
-        music_path = os.path.join(MUSIC_DIR, "background.mp3")
-        try:
-            pygame.mixer.music.load(music_path)
-            pygame.mixer.music.set_volume(0.25)
-            pygame.mixer.music.play(-1)
-            print("Background music is playing!")
-        except pygame.error as error:
-            print("Music loading error:", error)
-
     def play_sound(self, sound_name, muted):
         sound = self.sounds.get(sound_name)
         if sound is not None and not muted:
             sound.play()
 
+    def set_music_muted(self, muted):
+        if self.audio_available:
+            pygame.mixer.music.set_volume(0 if muted else MUSIC_VOLUME)
+
+    def pause_audio(self):
+        if self.audio_available:
+            pygame.mixer.pause()
+            pygame.mixer.music.pause()
+
+    def resume_audio(self):
+        if self.audio_available:
+            pygame.mixer.unpause()
+            pygame.mixer.music.unpause()
+
     def stop_all(self):
         if self.audio_available:
             pygame.mixer.stop()
-            pygame.mixer.music.pause()
-
-    def start_music(self):
-        if self.audio_available:
-            self.play_music()
 
     def stop_music(self):
         if self.audio_available:
